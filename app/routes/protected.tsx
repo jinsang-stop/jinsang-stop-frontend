@@ -42,12 +42,18 @@ export default function Protected({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      <header className="border-b border-gray-200 dark:border-gray-800">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3">
+      <header className="sticky top-0 z-20 border-b border-gray-200/80 bg-white/85 backdrop-blur dark:border-gray-800 dark:bg-gray-950/85">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3">
           <Link
             to="/"
-            className="font-semibold text-gray-900 dark:text-gray-50"
+            className="flex items-center gap-2 font-extrabold tracking-tight text-gray-900 dark:text-gray-50"
           >
+            <span
+              aria-hidden="true"
+              className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-rose-600 to-orange-500 text-sm text-white shadow"
+            >
+              ✋
+            </span>
             진상 멈춰
           </Link>
           <div className="flex items-center gap-3 text-sm">

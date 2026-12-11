@@ -29,7 +29,7 @@ test("대표 여정 — 같은 카드 강도 1로 두 번 진정 종료하면 �
   await page.getByLabel("비밀번호").fill("e2e-password");
   await page.getByRole("button", { name: "로그인" }).click();
 
-  await expect(page.getByRole("heading", { name: "공식 카드" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘은 어떤 손님을 상대할까요?" })).toBeVisible();
   await page.getByRole("link", { name: /영수증 없는 도시락 환불/ }).click();
   await expect(page.locator('input[name="intensity"][value="1"]')).toBeChecked();
   await page.getByRole("button", { name: "훈련 시작" }).click();

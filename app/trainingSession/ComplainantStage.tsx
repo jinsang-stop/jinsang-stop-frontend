@@ -45,7 +45,7 @@ export function ComplainantStage({
 
   return (
     <div
-      className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-xl sm:aspect-[16/10]"
+      className="relative h-[min(58vh,36rem)] min-h-[22rem] w-full overflow-hidden rounded-3xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl ring-1 ring-black/10"
       data-mood={mood}
     >
       {!backdropMissing && (
@@ -54,10 +54,15 @@ export function ComplainantStage({
           alt=""
           aria-hidden="true"
           onError={() => setBackdropMissing(true)}
-          className="absolute inset-0 size-full scale-105 object-cover opacity-80 blur-[2px]"
+          className="absolute inset-0 size-full scale-105 object-cover opacity-90 blur-[3px] brightness-75 saturate-[.85]"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+      {/* 감정에 따라 무대 가장자리 조명 색이 바뀐다 — 화나면 붉게, 진정하면 푸르게 */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-[box-shadow] duration-700 ${MOOD_GLOW[mood]}`}
+      />
 
       {/* 손님 */}
       <div className="animate-enter absolute inset-x-0 bottom-0 flex h-[92%] justify-center">
@@ -74,12 +79,15 @@ export function ComplainantStage({
                 alt={m === mood ? `${roleName} — ${MOOD_LABEL[m]}` : ""}
                 aria-hidden={m === mood ? undefined : true}
                 onError={() => setMissing((prev) => ({ ...prev, [m]: true }))}
-                className={`absolute inset-0 size-full rounded-t-[40%] object-cover object-top transition-opacity duration-700 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] ${m === mood ? "opacity-100" : "opacity-0"}`}
+                className={`absolute inset-0 size-full object-cover object-top transition-opacity duration-700 [mask-image:radial-gradient(ellipse_48%_62%_at_50%_40%,black_62%,transparent_100%)] ${m === mood ? "opacity-100" : "opacity-0"}`}
               />
             ))
           )}
         </div>
       </div>
+
+      {/* 진상 게이지 — 손님이 얼마나 화가 나 있는지 */}
+      <TemperGauge mood={mood} />
 
       {/* 이름표 · 감정 */}
       <div className="absolute left-3 top-3 flex items-center gap-2">
@@ -95,6 +103,51 @@ export function ComplainantStage({
       </div>
 
       {children}
+    </div>
+  );
+}
+
+const MOOD_GLOW: Record<ComplainantMood, string> = {
+  annoyed: "shadow-[inset_0_0_80px_rgba(245,158,11,0.25)]",
+  angry: "shadow-[inset_0_0_120px_rgba(220,38,38,0.45)]",
+  confused: "shadow-[inset_0_0_80px_rgba(139,92,246,0.25)]",
+  softening: "shadow-[inset_0_0_80px_rgba(14,165,233,0.2)]",
+  calm: "shadow-[inset_0_0_80px_rgba(16,185,129,0.25)]",
+};
+
+/** 감정 → 화난 정도(0~4). 게이지 칸 수다. */
+export const TEMPER_LEVEL: Record<ComplainantMood, number> = {
+  calm: 0,
+  softening: 1,
+  confused: 2,
+  annoyed: 3,
+  angry: 4,
+};
+
+function TemperGauge({ mood }: { mood: ComplainantMood }) {
+  const level = TEMPER_LEVEL[mood];
+  const colors = ["bg-emerald-400", "bg-lime-400", "bg-amber-400", "bg-orange-500", "bg-red-600"];
+  return (
+    <div
+      className="absolute right-3 top-3 rounded-full bg-black/55 px-3 py-1.5 backdrop-blur"
+      role="meter"
+      aria-label="손님 화난 정도"
+      aria-valuemin={0}
+      aria-valuemax={4}
+      aria-valuenow={level}
+      data-testid="temper-gauge"
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] font-semibold text-white/80">진상 게이지</span>
+        <div className="flex gap-0.5">
+          {colors.map((color, i) => (
+            <span
+              key={color}
+              className={`h-2.5 w-3.5 rounded-sm transition-colors duration-500 first:rounded-l-full last:rounded-r-full ${i < level || (level === 0 && i === 0) ? color : "bg-white/15"} ${level === 4 && i < level ? "animate-pulse" : ""}`}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

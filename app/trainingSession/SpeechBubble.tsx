@@ -47,7 +47,7 @@ export function SpeechBubble({
           {[0, 1, 2].map((i) => (
             <span
               key={i}
-              className="size-2 animate-bounce rounded-full bg-gray-500"
+              className="size-2 animate-bounce rounded-full bg-white/70"
               style={{ animationDelay: `${i * 150}ms` }}
             />
           ))}
@@ -64,7 +64,7 @@ export function SpeechBubble({
       <span aria-hidden="true" data-testid="speech-bubble-text">
         {bubble.text.slice(0, shown)}
         {shown < bubble.text.length && (
-          <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-gray-500 align-middle" />
+          <span className="ml-0.5 inline-block h-5 w-0.5 animate-pulse bg-white/70 align-middle" />
         )}
       </span>
     </Frame>
@@ -80,13 +80,13 @@ function Frame({
 }) {
   return (
     <div
-      className="animate-feedback absolute inset-x-3 bottom-3 rounded-2xl bg-white/95 p-4 text-gray-900 shadow-lg sm:inset-x-6 sm:bottom-5 sm:p-5 dark:bg-gray-900/95 dark:text-gray-50"
+      className="animate-feedback absolute inset-x-3 bottom-3 rounded-2xl border border-white/15 bg-gray-950/80 p-4 pt-5 text-white shadow-2xl backdrop-blur-md sm:inset-x-8 sm:bottom-6 sm:p-5 sm:pt-6"
       aria-live="polite"
     >
-      <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
+      <p className="absolute -top-3 left-4 rounded-full bg-rose-600 px-3 py-0.5 text-xs font-bold text-white shadow sm:left-5">
         {roleName}
       </p>
-      <p className="min-h-[1.75rem] text-base leading-relaxed sm:text-lg">
+      <p className="min-h-[1.75rem] text-lg leading-relaxed font-medium sm:text-xl">
         {children}
       </p>
     </div>

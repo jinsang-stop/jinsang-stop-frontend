@@ -118,7 +118,7 @@ export function SpeakControl({
             type="button"
             onClick={onStart}
             disabled={recorderStatus === "requesting"}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-5 py-4 font-semibold text-white hover:bg-gray-700 disabled:cursor-wait disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 px-5 py-4 text-lg font-bold text-white shadow-lg shadow-rose-600/25 transition hover:brightness-110 active:scale-[.99] disabled:cursor-wait disabled:from-gray-400 disabled:to-gray-400 disabled:shadow-none"
           >
             <MicIcon />
             {recorderStatus === "requesting"
