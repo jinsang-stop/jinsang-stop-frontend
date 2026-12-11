@@ -7,6 +7,7 @@ import { Page } from "~/components/Page";
 import { fetchSessionReport } from "~/sessionReport/api";
 import { REPORT_NOT_READY_CODE, retryPath } from "~/sessionReport/types";
 import type { ReportTurn, SessionReport } from "~/sessionReport/types";
+import { AxisGuide } from "~/trainingSession/AxisGuide";
 import { ATTITUDE_AXES } from "~/trainingSession/types";
 import type { AttitudeAxis } from "~/trainingSession/types";
 
@@ -65,6 +66,7 @@ export default function SessionReportScreen({ loaderData }: Route.ComponentProps
       </section>
 
       <AxisAverages report={report} />
+      <AxisGuide />
 
       <section aria-labelledby="timeline-title" className="mt-8">
         <h2
@@ -132,7 +134,9 @@ function GrowthRecordBox({ report }: { report: SessionReport }) {
       </p>
       {included ? (
         <p className="mt-2 text-sm">
-          같은 카드·같은 강도의 소요 턴 수 그래프에 점이 하나 늘었습니다.
+          {report.endReason === "CALMED"
+            ? "같은 카드·같은 강도의 그래프에 성공 점이 하나 늘었습니다."
+            : "진정시키지 못한 훈련도 실패 점으로 남깁니다. 다음 도전과 비교해 보세요."}
         </p>
       ) : (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
