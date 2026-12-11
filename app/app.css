@@ -5,6 +5,77 @@
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
+/* 훈련 장면 연출 — 손님이 숨 쉬듯 미세하게 움직이고, 말할 때 살짝 들썩인다 */
+@keyframes complainant-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-0.4%) scale(1.012);
+  }
+}
+
+@keyframes complainant-speak {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.01);
+  }
+  25% {
+    transform: translateY(-0.8%) scale(1.02);
+  }
+  60% {
+    transform: translateY(0.2%) scale(1.012);
+  }
+}
+
+@keyframes complainant-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes feedback-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-breathe {
+  animation: complainant-breathe 4.5s ease-in-out infinite;
+}
+
+.animate-speak {
+  animation: complainant-speak 0.9s ease-in-out infinite;
+}
+
+.animate-enter {
+  animation: complainant-enter 0.9s ease-out both;
+}
+
+.animate-feedback {
+  animation: feedback-pop 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe,
+  .animate-speak,
+  .animate-enter,
+  .animate-feedback {
+    animation: none;
+  }
+}
+
 html,
 body {
   @apply bg-white dark:bg-gray-950;

@@ -55,7 +55,39 @@ export type TrainingSession = {
   turnsToCalm: number | null;
   /** 진행 중이면 `null`. */
   endedAt: string | null;
+  /** 카드의 장면 순서. 장면의 통과 조건은 내려오지 않는다. */
+  scenes: SceneSummary[];
+  /** 지금 장면(1부터). */
+  currentScene: number;
+  /** `민원인`의 첫 마디 — 세션 시작 응답에만 온다. */
+  openingLine?: string | null;
+  /** 첫 마디 합성 음성(Base64). 합성에 실패했으면 `null`. */
+  openingAudio?: string | null;
+  openingAudioContentType?: string | null;
 };
+
+/** 손님 표정 — 캐릭터 이미지 파일 이름과 같다. */
+export type ComplainantMood =
+  | "annoyed"
+  | "angry"
+  | "confused"
+  | "softening"
+  | "calm";
+
+/** 장면 하나 — 이름과 기본 표정. */
+export type SceneSummary = {
+  order: number;
+  title: string;
+  mood: ComplainantMood;
+};
+
+/**
+ * 장면 판정 — 직원의 말이 지금 장면의 기준을 넘었는가(태도 3축 점수가 아니다).
+ * - `PASSED`: 통과 — 다음 장면으로. 마지막 장면이면 진정 종료.
+ * - `NOT_YET`: 미달 — 같은 장면에서 다시 압박한다.
+ * - `OFF_TOPIC`: 동문서답 — 손님이 무슨 소리냐고 되묻는다.
+ */
+export type SceneJudgement = "PASSED" | "NOT_YET" | "OFF_TOPIC";
 
 /** `태도 3축` — 고정된 세 축(ADR-0002). 늘리거나 줄이지 않는다. */
 export type AttitudeAxis =
@@ -94,6 +126,8 @@ export type TurnScoreStatus = "PENDING" | "SCORED" | "FAILED";
 export type TurnScore = {
   turnNumber: number;
   status: TurnScoreStatus;
+  /** 다음 한마디를 위한 조언 한 줄 — 점수가 아니라 행동 제안. 없을 수 있다. */
+  advice?: string | null;
 } & Record<AttitudeAxis, AxisScore | null>;
 
 /** 채점되지 않은 턴인가. */
@@ -106,9 +140,24 @@ export function isUnscored(score: TurnScore): boolean {
  * + `태도 3축` 점수.
  */
 export type UtteranceTurnResult = {
+  /**
+   * `TURN`: 확정된 턴. `UNHEARD`: 목소리가 들리지 않았다 — 턴을 소모하지 않고,
+   * `민원인`이 크게 말해 달라고 되묻는 대사만 온다(점수·판정 없음).
+   */
+  kind: "TURN" | "UNHEARD";
   sessionId: number;
   /** 1부터. 빈 전사는 번호를 소모하지 않는다. */
   turnNumber: number;
+  /** 장면 판정. `UNHEARD`면 `null`. */
+  judgement: SceneJudgement | null;
+  /** 판정 근거 — 사용자에게 보여 주는 피드백 한 줄. */
+  judgementReason: string | null;
+  /** 이 턴 처리 후 지금 장면(1부터). */
+  sceneOrder: number;
+  /** 이 턴으로 다음 장면으로 넘어갔는가. */
+  sceneAdvanced: boolean;
+  /** 이 대사를 할 때 손님의 감정 — 합성 목소리도 이 감정으로 만들어졌다. */
+  complainantMood?: ComplainantMood;
   /** 사용자 발화의 전사 텍스트. */
   userTranscript: string;
   /** `출력 검사`를 통과한 `민원인` 대사. */
@@ -119,8 +168,8 @@ export type UtteranceTurnResult = {
   complainantAudio: string;
   /** 합성 음성 형식. 예: `audio/wav` */
   complainantAudioContentType: string;
-  /** 이 턴의 점수. 채점이 늦으면 `PENDING`으로 온다. */
-  score: TurnScore;
+  /** 이 턴의 점수. 채점이 늦으면 `PENDING`으로 온다. `UNHEARD`면 `null`. */
+  score: TurnScore | null;
   /** 이 턴 처리 후 세션 상태 — `IN_PROGRESS`가 아니면 세션이 끝났다. */
   sessionStatus: TrainingSessionStatus;
   /** 이 턴으로 진정 종료됐을 때만 값이 있다. */

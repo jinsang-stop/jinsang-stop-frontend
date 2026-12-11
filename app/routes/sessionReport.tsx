@@ -259,9 +259,34 @@ function TurnRow({
           );
         })}
       </ul>
+      {(turn.judgementReason || turn.score.advice) && (
+        <div className="mt-3 space-y-1.5 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-900">
+          {turn.judgementReason && (
+            <p data-judgement={turn.judgement}>
+              <span className="font-semibold">
+                {(turn.judgement && JUDGEMENT_LABEL[turn.judgement]) ?? "판정"}
+              </span>{" "}
+              · 장면 {turn.sceneOrder} — {turn.judgementReason}
+            </p>
+          )}
+          {turn.score.advice && (
+            <p>
+              <span aria-hidden="true">💡 </span>
+              <span className="font-semibold">다음 한마디:</span>{" "}
+              {turn.score.advice}
+            </p>
+          )}
+        </div>
+      )}
     </li>
   );
 }
+
+const JUDGEMENT_LABEL: Record<string, string> = {
+  PASSED: "장면 통과",
+  NOT_YET: "미달",
+  OFF_TOPIC: "동문서답",
+};
 
 /**
  * 턴 번호 → 직전 채점된 턴보다 내려간 축과 내려간 폭.

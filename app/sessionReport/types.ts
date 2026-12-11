@@ -9,6 +9,7 @@
 import type { Intensity } from "~/officialCard/types";
 import type {
   AttitudeAxis,
+  SceneJudgement,
   TrainingSessionStatus,
   TurnScore,
 } from "~/trainingSession/types";
@@ -19,8 +20,14 @@ export type ReportTurn = {
   userTranscript: string;
   complainantLine: string;
   calmed: boolean;
-  /** 축별 점수·근거, 또는 `정보 없음`(`FAILED` · `PENDING`). */
+  /** 축별 점수·근거·조언, 또는 `정보 없음`(`FAILED` · `PENDING`). */
   score: TurnScore;
+  /** 이 턴이 속한 장면(1부터). */
+  sceneOrder?: number;
+  /** 장면 판정. */
+  judgement?: SceneJudgement;
+  /** 판정 근거 — 장면 도입 전 턴이면 없다. */
+  judgementReason?: string | null;
 };
 
 /** 성장 기록 미편입 사유 코드. 여러 개가 함께 붙을 수 있다. */

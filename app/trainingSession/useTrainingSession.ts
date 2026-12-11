@@ -12,6 +12,8 @@ import {
 } from "./api";
 import { TrainingSessionErrorCode } from "./types";
 import type {
+  ComplainantMood,
+  SceneJudgement,
   TrainingSession,
   TrainingSessionStatus,
   TurnScore,
@@ -50,6 +52,30 @@ export type CompletedTurn = Pick<
   "turnNumber" | "userTranscript" | "complainantLine"
 >;
 
+/** 말풍선 — 지금 손님이 하는 말. `revealMs` 동안 글자가 타자기처럼 나온다. */
+export type SpeechBubbleState = {
+  /** 말풍선이 바뀔 때마다 늘어난다(애니메이션을 다시 시작하는 키). */
+  id: number;
+  text: string;
+  revealMs: number;
+};
+
+/** 직전 응답에 대한 피드백 — 화면 피드백 카드와 손님 표정에 쓴다. */
+export type TurnOutcome =
+  | { kind: "unheard"; mood?: ComplainantMood }
+  | {
+      kind: "turn";
+      /** 이 대사를 할 때의 감정(백엔드가 정한다 — 목소리와 같다). */
+      mood?: ComplainantMood;
+      turnNumber: number;
+      judgement: SceneJudgement;
+      reason: string | null;
+      sceneAdvanced: boolean;
+      calmed: boolean;
+      /** 이 턴을 받은 장면 — 통과했으면 넘어가기 전 장면이다. */
+      fromScene: number;
+    };
+
 const SCORE_POLL_INTERVAL_MS = 1000;
 /** 이만큼 기다려도 점수가 `PENDING`이면 그 턴은 채점되지 않은 것으로 표시한다. */
 const SCORE_WAIT_LIMIT_MS = 60_000;
@@ -71,8 +97,19 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     null,
   );
   const [notice, setNotice] = useState<SessionNotice | null>(null);
+  /** 지금 장면(1부터). */
+  const [currentScene, setCurrentScene] = useState(1);
+  /** 인트로(상황 소개)를 지나 응대를 시작했는가. */
+  const [introDone, setIntroDone] = useState(false);
+  const [bubble, setBubble] = useState<SpeechBubbleState | null>(null);
+  const [outcome, setOutcome] = useState<TurnOutcome | null>(null);
+  /** 지금 장면에서 연달아 미달한 횟수 — 손님이 점점 더 화를 낸다. */
+  const [missStreak, setMissStreak] = useState(0);
+  /** 손님이 지금 말하고 있는가(첫 마디 포함). */
+  const [speaking, setSpeaking] = useState(false);
 
   const startedRef = useRef(false);
+  const bubbleIdRef = useRef(0);
   const unmountedRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** 환경 미준비로 거절된 녹음 — 턴이 소모되지 않아 그대로 다시 보낼 수 있다. */
@@ -83,6 +120,9 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
   const activate = useCallback((session: TrainingSession) => {
     stoppedRef.current = false;
     setTurnCount(session.turnCount);
+    setCurrentScene(session.currentScene ?? 1);
+    // 이어 하는 세션은 이미 대화가 오간 뒤라 인트로를 건너뛴다.
+    setIntroDone(session.turnCount > 0);
     setPhase({ kind: "active", session });
   }, []);
 
@@ -143,33 +183,81 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     [start],
   );
 
+  /**
+   * 손님의 말을 재생하고 말풍선에 띄운다. 음성이 없거나 재생이 막히면 글로만 보여 준다.
+   * `turnNumber`는 대화 기록에서 지금 말하는 턴을 강조할 때 쓴다(첫 마디·안 들림은 `null`).
+   */
   const playComplainantSpeech = useCallback(
-    (result: UtteranceTurnResult, onFinished: () => void) => {
+    (
+      speech: { line: string; audio: string | null | undefined; contentType: string | null | undefined },
+      turnNumber: number | null,
+      onFinished: () => void,
+    ) => {
+      bubbleIdRef.current += 1;
+      const bubbleId = bubbleIdRef.current;
+      // 음성 길이를 모르는 동안은 한국어 합성 속도(초당 약 7자)로 어림한다.
+      setBubble({ id: bubbleId, text: speech.line, revealMs: speech.line.length * 140 });
+      setSpeaking(true);
+      setSpeakingTurnNumber(turnNumber);
+      setActivity("complainantSpeaking");
+
+      const done = () => {
+        setSpeaking(false);
+        setSpeakingTurnNumber(null);
+        setActivity("ready");
+        onFinished();
+      };
+      if (!speech.audio) {
+        setTimeout(done, Math.min(4000, speech.line.length * 140));
+        return;
+      }
       const url = URL.createObjectURL(
-        base64ToBlob(result.complainantAudio, result.complainantAudioContentType),
+        base64ToBlob(speech.audio, speech.contentType || "audio/wav"),
       );
       const audio = new Audio(url);
       audioRef.current = audio;
-
+      audio.onloadedmetadata = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setBubble((prev) =>
+            prev && prev.id === bubbleId
+              ? { ...prev, revealMs: audio.duration * 1000 * 0.92 }
+              : prev,
+          );
+        }
+      };
       const finish = () => {
         URL.revokeObjectURL(url);
         if (audioRef.current === audio) {
           audioRef.current = null;
-          setSpeakingTurnNumber(null);
-          setActivity("ready");
-          onFinished();
+          done();
         }
       };
       audio.onended = finish;
       audio.onerror = finish;
-
-      setSpeakingTurnNumber(result.turnNumber);
-      setActivity("complainantSpeaking");
       // 자동 재생이 막히면 대사 텍스트만 남기고 다음 턴으로 넘어간다.
       audio.play().catch(finish);
     },
     [],
   );
+
+  /**
+   * 인트로를 닫고 응대를 시작한다 — 손님이 첫 마디를 건넨다.
+   * 사용자가 누른 버튼에서 부르므로 브라우저 자동 재생 제한에 걸리지 않는다.
+   */
+  const beginEncounter = useCallback(() => {
+    if (phase.kind !== "active") {
+      return;
+    }
+    setIntroDone(true);
+    const { openingLine, openingAudio, openingAudioContentType } = phase.session;
+    if (openingLine) {
+      playComplainantSpeech(
+        { line: openingLine, audio: openingAudio, contentType: openingAudioContentType },
+        null,
+        () => {},
+      );
+    }
+  }, [phase, playComplainantSpeech]);
 
   const pollScore = useCallback(
     async (sessionId: number, turnNumber: number) => {
@@ -232,6 +320,18 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
         // 응답을 기다리는 사이 사용자가 중단했다 — 결과를 화면에 올리지 않는다.
         return;
       }
+      const speech = {
+        line: result.complainantLine,
+        audio: result.complainantAudio,
+        contentType: result.complainantAudioContentType,
+      };
+      if (result.kind === "UNHEARD") {
+        // 턴을 소모하지 않았다 — 손님이 크게 말해 달라고 되묻는다.
+        setOutcome({ kind: "unheard", mood: result.complainantMood });
+        playComplainantSpeech(speech, null, () => {});
+        return;
+      }
+      const fromScene = currentScene;
       setTurns((prev) => [
         ...prev,
         {
@@ -241,13 +341,29 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
         },
       ]);
       setTurnCount(result.turnNumber);
-      if (result.score.status === "PENDING") {
+      setCurrentScene(result.sceneOrder);
+      const judgement = result.judgement ?? "NOT_YET";
+      setMissStreak((streak) =>
+        judgement === "PASSED" ? 0 : judgement === "NOT_YET" ? streak + 1 : streak,
+      );
+      setOutcome({
+        kind: "turn",
+        mood: result.complainantMood,
+        turnNumber: result.turnNumber,
+        judgement,
+        reason: result.judgementReason,
+        sceneAdvanced: result.sceneAdvanced,
+        calmed: result.calmed,
+        fromScene,
+      });
+      const score = result.score;
+      if (!score || score.status === "PENDING") {
         void pollScore(sessionId, result.turnNumber);
       } else {
-        setScores((prev) => ({ ...prev, [result.turnNumber]: result.score }));
+        setScores((prev) => ({ ...prev, [result.turnNumber]: score }));
       }
       // 세션이 끝난 턴이면 `민원인`의 마지막 말을 다 들려준 뒤 종료로 넘어간다.
-      playComplainantSpeech(result, () => {
+      playComplainantSpeech(speech, result.turnNumber, () => {
         if (result.sessionStatus !== "IN_PROGRESS") {
           setPhase({
             kind: "ended",
@@ -258,7 +374,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
         }
       });
     },
-    [phase, playComplainantSpeech, pollScore],
+    [phase, currentScene, playComplainantSpeech, pollScore],
   );
 
   /** 환경 미준비로 거절된 녹음을 그대로 다시 보낸다. */
@@ -282,6 +398,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     audioRef.current?.pause();
     audioRef.current = null;
     unsentAudioRef.current = null;
+    setSpeaking(false);
     setSpeakingTurnNumber(null);
     setActivity("ready");
     setNotice(null);
@@ -318,6 +435,13 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     scores,
     speakingTurnNumber,
     notice,
+    currentScene,
+    introDone,
+    bubble,
+    outcome,
+    missStreak,
+    speaking,
+    beginEncounter,
     retryStart: start,
     resume,
     abortAndRestart,
@@ -336,6 +460,7 @@ function unscoredTurn(turnNumber: number): TurnScore {
   return {
     turnNumber,
     status: "FAILED",
+    advice: null,
     emotionalStability: null,
     empathyAcknowledgement: null,
     boundarySetting: null,
