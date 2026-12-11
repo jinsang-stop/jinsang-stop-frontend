@@ -30,12 +30,14 @@ export type ReportTurn = {
   judgementReason?: string | null;
 };
 
-/** 성장 기록 미편입 사유 코드. 여러 개가 함께 붙을 수 있다. */
+/**
+ * 성장 기록 미편입 사유 코드. 여러 개가 함께 붙을 수 있다.
+ * 끝까지 한 훈련(진정 종료·턴 상한 도달)은 성공·실패 모두 편입된다 — 중단·오류만 빠진다.
+ */
 export type ExclusionReasonCode =
-  | "NOT_CALMED"
-  | "UNSCORED_TURNS"
-  | "BOUNDARY_BELOW_THRESHOLD"
-  | "BOUNDARY_THRESHOLD_UNSET";
+  | "NOT_COMPLETED"
+  | "NO_TURNS"
+  | "BOUNDARY_BELOW_THRESHOLD";
 
 export type GrowthRecordStatus = {
   /** 성장 기록에 들어갔는가. */

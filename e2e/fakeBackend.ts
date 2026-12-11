@@ -155,11 +155,15 @@ export async function installFakeBackend(page: Page) {
       const points = state.sessions
         .filter(
           (it) =>
-            it.cardId === cardId && it.intensity === intensity && it.status === "CALMED",
+            it.cardId === cardId &&
+            it.intensity === intensity &&
+            (it.status === "CALMED" || it.status === "TURN_LIMIT_REACHED"),
         )
         .map((it) => ({
           sessionId: it.sessionId,
           endedAt: it.endedAt,
+          calmed: it.status === "CALMED",
+          turns: it.turnsToCalm ?? it.turnCount,
           turnsToCalm: it.turnsToCalm,
           ...averages(it.turnCount),
         }));
@@ -234,7 +238,8 @@ function averages(turnCount: number) {
 
 function reportResponse(session: FakeSession) {
   const card = CARDS.find((it) => it.cardId === session.cardId)!;
-  const included = session.status === "CALMED";
+  const included =
+    session.status === "CALMED" || session.status === "TURN_LIMIT_REACHED";
   return {
     sessionId: session.sessionId,
     cardId: session.cardId,
@@ -262,8 +267,8 @@ function reportResponse(session: FakeSession) {
         ? []
         : [
             {
-              code: "NOT_CALMED",
-              message: "진정 종료로 끝나지 않은 훈련은 성장 기록에 들어가지 않아요.",
+              code: "NOT_COMPLETED",
+              message: "중단했거나 오류로 끝난 훈련은 성장 기록에 들어가지 않아요.",
             },
           ],
     },
