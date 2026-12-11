@@ -4,7 +4,7 @@ import type { Route } from "./+types/growthRecord";
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { Page } from "~/components/Page";
 import { fetchGrowthRecord } from "~/growthRecord/api";
-import { GrowthChart, shortDate } from "~/growthRecord/GrowthChart";
+import { GrowthChart, formatAverage, shortDate } from "~/growthRecord/GrowthChart";
 import type { GrowthRecord } from "~/growthRecord/types";
 import { fetchOfficialCard } from "~/officialCard/api";
 import { INTENSITIES } from "~/officialCard/types";
@@ -40,22 +40,28 @@ export default function GrowthRecordScreen({ loaderData }: Route.ComponentProps)
   return (
     <Page
       title="성장 기록"
-      description={`${card.name} — 진정 종료까지 걸린 턴 수가 줄어드는지 봅니다. 아래로 갈수록 빨리 진정시킨 것입니다.`}
+      description={`${card.name} — 손님을 진정시키기까지 걸린 턴 수가 줄어드는지 봅니다. 아래로 갈수록 빨리 진정시킨 것입니다.`}
     >
       <Link to={`/cards/${card.cardId}`} className="text-sm underline">
         ← 카드로
       </Link>
 
-      {records.some((record) => !record.boundaryThresholdConfigured) && (
-        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-          경계 설정 기준이 아직 정해지지 않아 성장 기록 편입을 보류하고 있습니다.
-        </p>
-      )}
+      <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rounded-full bg-gray-900 dark:bg-gray-100" />
+          진정 성공(소요 턴 수)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="font-bold text-rose-600 dark:text-rose-400">✕</span>
+          실패(턴 상한까지 못 달램)
+        </span>
+        <span>중단한 훈련은 기록하지 않습니다.</span>
+      </p>
 
       {withPoints.length === 0 && (
         <p className="mt-6 text-gray-600 dark:text-gray-400">
-          아직 성장 기록에 들어간 훈련이 없습니다. 진정 종료로 끝나고 모든 턴이
-          채점된 훈련만 점이 됩니다.
+          아직 기록된 훈련이 없습니다. 훈련을 끝까지 하면 성공이든 실패든 점이 하나씩
+          생깁니다.
         </p>
       )}
 
@@ -91,9 +97,11 @@ function IntensitySection({
   record: GrowthRecord;
   card: OfficialCard;
 }) {
-  const first = record.points[0];
-  const last = record.points.at(-1)!;
-  const change = last.turnsToCalm - first.turnsToCalm;
+  const successes = record.points.filter((point) => point.calmed);
+  const failures = record.points.length - successes.length;
+  const first = successes[0];
+  const last = successes.at(-1);
+  const change = first && last ? last.turns - first.turns : 0;
   return (
     <section
       data-intensity={record.intensity}
@@ -108,8 +116,8 @@ function IntensitySection({
           강도 {record.intensity}단계 · 소요 턴 수
         </h2>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          {record.points.length}회
-          {record.points.length > 1 &&
+          {record.points.length}회 도전 · 성공 {successes.length} · 실패 {failures}
+          {successes.length > 1 &&
             (change < 0
               ? ` · 처음보다 ${-change}턴 빨라짐`
               : change > 0
@@ -132,7 +140,7 @@ function IntensitySection({
           <thead className="text-xs text-gray-500">
             <tr>
               <th className="py-1 font-normal">종료</th>
-              <th className="py-1 font-normal">소요 턴 수</th>
+              <th className="py-1 font-normal">결과</th>
               <th className="py-1 font-normal">정서 안정</th>
               <th className="py-1 font-normal">공감 인정</th>
               <th className="py-1 font-normal">경계 설정</th>
@@ -152,10 +160,14 @@ function IntensitySection({
                     {shortDate(point.endedAt)}
                   </Link>
                 </td>
-                <td className="py-1">{point.turnsToCalm}</td>
-                <td className="py-1">{point.emotionalStability.toFixed(1)}</td>
-                <td className="py-1">{point.empathyAcknowledgement.toFixed(1)}</td>
-                <td className="py-1">{point.boundarySetting.toFixed(1)}</td>
+                <td
+                  className={`py-1 ${point.calmed ? "" : "text-rose-600 dark:text-rose-400"}`}
+                >
+                  {point.calmed ? `${point.turns}턴 만에 진정` : `실패(${point.turns}턴)`}
+                </td>
+                <td className="py-1">{formatAverage(point.emotionalStability)}</td>
+                <td className="py-1">{formatAverage(point.empathyAcknowledgement)}</td>
+                <td className="py-1">{formatAverage(point.boundarySetting)}</td>
               </tr>
             ))}
           </tbody>

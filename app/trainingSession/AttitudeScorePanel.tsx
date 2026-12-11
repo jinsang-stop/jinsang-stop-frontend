@@ -1,3 +1,4 @@
+import { AxisGuide } from "./AxisGuide";
 import {
   ATTITUDE_AXES,
   ATTITUDE_SCORE_MAX,
@@ -127,6 +128,7 @@ export function AttitudeScorePanel({
           );
         })}
       </ul>
+      <AxisGuide compact />
     </section>
   );
 }

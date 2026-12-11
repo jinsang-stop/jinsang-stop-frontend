@@ -1,0 +1,21 @@
+{
+  "negative": "cartoon, anime, illustration, 3d render, painting, deformed, disfigured, extra fingers, bad hands, bad anatomy, text, watermark, logo, blurry, lowres, cropped head, multiple people",
+  "style": "realistic photo, natural skin, soft light, 85mm, sharp face",
+  "cards": {
+    "1": {
+      "person": "upper body portrait of a 45 year old korean man, office worker, short black hair, navy suit, white shirt, at a convenience store counter, facing camera",
+      "backdrop": "interior of a small korean convenience store in the morning, checkout counter in the foreground, shelves with snacks and drinks, fluorescent lighting, empty, no people, photo, realistic, wide angle"
+    },
+    "2": {
+      "person": "upper body portrait of a 32 year old korean woman, office worker, shoulder length black hair, beige blazer, white blouse, id badge lanyard, at a cafe counter, facing camera",
+      "backdrop": "interior of a busy modern korean coffee shop at lunch time, ordering counter with espresso machine in the foreground, menu board, warm lighting, empty, no people, photo, realistic, wide angle"
+    }
+  },
+  "moods": {
+    "annoyed": { "expression": "annoyed irritated face, frowning, furrowed brows, lips pressed together", "strength": 0.0 },
+    "angry": { "expression": "furious angry face, yelling with mouth wide open showing teeth, deeply furrowed brows, glaring", "strength": 0.74 },
+    "confused": { "expression": "confused puzzled face, one eyebrow raised high, mouth slightly open, head tilted", "strength": 0.7 },
+    "softening": { "expression": "calmer face, relaxed brows, neutral mouth, listening", "strength": 0.52 },
+    "calm": { "expression": "calm satisfied face, gentle slight smile, relaxed", "strength": 0.56 }
+  }
+}

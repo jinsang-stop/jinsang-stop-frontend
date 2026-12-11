@@ -8,25 +8,29 @@
 
 import type { Intensity } from "~/officialCard/types";
 
-/** 그래프의 점 하나 = 성장 기록에 편입된 세션 하나. */
+/** 그래프의 점 하나 = 끝까지 한 훈련 하나(진정 성공 또는 턴 상한 실패). */
 export type GrowthPoint = {
   /** 점을 누르면 그 세션의 리포트로 간다. */
   sessionId: number;
   /** x축 — 세션 종료 시각. */
   endedAt: string;
-  /** y축(주지표) — `소요 턴 수`. 작을수록 빨리 진정시켰다. */
-  turnsToCalm: number;
-  /** 보조 지표 — 세션의 축별 평균. 합산하지 않는다. */
-  emotionalStability: number;
-  empathyAcknowledgement: number;
-  boundarySetting: number;
+  /** 진정시켰는가 — `false`면 턴 상한에 닿아 실패한 훈련. */
+  calmed: boolean;
+  /** y축(주지표) — 성공이면 `소요 턴 수`, 실패면 쓴 턴 수(턴 상한). 작을수록 빨리 진정시켰다. */
+  turns: number;
+  /** 성공일 때만 있다. */
+  turnsToCalm: number | null;
+  /** 보조 지표 — 세션의 축별 평균(채점된 턴 기준). 채점된 턴이 없으면 null. 합산하지 않는다. */
+  emotionalStability: number | null;
+  empathyAcknowledgement: number | null;
+  boundarySetting: number | null;
 };
 
 export type GrowthRecord = {
   cardId: number;
   cardName: string;
   intensity: Intensity;
-  /** `false`면 경계 설정 하한선이 아직 없어 모든 세션이 편입 보류다 — 점이 없는 이유를 안내한다. */
+  /** `true`면 경계 설정 평균이 하한선 아래인 세션은 점이 되지 않는다. */
   boundaryThresholdConfigured: boolean;
   /** 종료 시각 오름차순. */
   points: GrowthPoint[];

@@ -4,6 +4,7 @@ import type { Route } from "./+types/cards";
 import { ErrorNotice } from "~/components/ErrorNotice";
 import { Page } from "~/components/Page";
 import { fetchOfficialCards } from "~/officialCard/api";
+import { backdropUrl, portraitUrl } from "~/trainingSession/characterAssets";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "공식 카드 — 진상 멈춰" }];
@@ -26,30 +27,55 @@ export default function Cards({ loaderData }: Route.ComponentProps) {
 
   return (
     <Page
-      title="공식 카드"
-      description="연습할 상황을 하나 고르세요."
+      title="오늘은 어떤 손님을 상대할까요?"
+      description="상황을 하나 고르세요. 손님의 억지를 정중하지만 단호하게 멈추는 연습입니다."
+      wide
     >
       {cards.length === 0 ? (
         <p className="text-gray-600 dark:text-gray-400">
           아직 제공되는 카드가 없습니다.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((card) => (
             <li key={card.cardId}>
               <Link
                 to={`/cards/${card.cardId}`}
-                className="block rounded-lg border border-gray-200 p-5 hover:border-gray-400 dark:border-gray-800 dark:hover:border-gray-600"
+                className="group block overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-gray-800 dark:bg-gray-900"
               >
-                <h2 className="font-semibold text-gray-900 dark:text-gray-50">
-                  {card.name}
-                </h2>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                  {card.situation}
-                </p>
-                <p className="mt-3 text-xs text-gray-500">
-                  {card.complainantRoleName} · 최대 {card.hardTurnLimit}턴
-                </p>
+                <div className="relative h-44 overflow-hidden bg-gradient-to-b from-slate-700 to-slate-900">
+                  <img
+                    src={backdropUrl(card.cardId)}
+                    alt=""
+                    aria-hidden="true"
+                    onError={(e) => (e.currentTarget.style.display = "none")}
+                    className="absolute inset-0 size-full object-cover opacity-70 blur-[2px] brightness-75"
+                  />
+                  <img
+                    src={portraitUrl(card.cardId, "annoyed")}
+                    alt=""
+                    aria-hidden="true"
+                    onError={(e) => (e.currentTarget.style.display = "none")}
+                    className="absolute inset-x-0 bottom-0 mx-auto h-[115%] object-cover object-top transition duration-500 [mask-image:radial-gradient(ellipse_48%_62%_at_50%_40%,black_60%,transparent_100%)] group-hover:scale-105"
+                  />
+                  <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">
+                    {card.complainantRoleName}
+                  </span>
+                  <span className="absolute right-3 top-3 rounded-full bg-rose-600/90 px-2.5 py-1 text-xs font-semibold text-white">
+                    최대 {card.hardTurnLimit}턴
+                  </span>
+                </div>
+                <div className="p-5">
+                  <h2 className="text-lg font-bold text-gray-900 group-hover:text-rose-600 dark:text-gray-50">
+                    {card.name}
+                  </h2>
+                  <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                    {card.situation}
+                  </p>
+                  <p className="mt-4 text-sm font-semibold text-rose-600">
+                    응대하러 가기 →
+                  </p>
+                </div>
               </Link>
             </li>
           ))}

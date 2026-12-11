@@ -263,10 +263,23 @@ export async function mockSubmitUtteranceTurn(
     calmed,
   };
   mock.turns.push(turn);
+  // 진정 시나리오는 턴마다 장면을 하나씩 넘겨 3턴째에 마지막 장면을 통과한다.
+  const passing = scenario === "calm";
+  const sceneOrder = passing
+    ? Math.min(turnNumber + 1, MOCK_SCENES.length)
+    : session.currentScene;
+  mock.session = { ...mock.session, currentScene: sceneOrder };
   saveStore();
   return {
+    kind: "TURN",
     sessionId,
     ...turn,
+    judgement: passing ? "PASSED" : "NOT_YET",
+    judgementReason: passing
+      ? "불편을 먼저 인정하고 대안을 분명히 말했어요."
+      : "사과 없이 규정부터 말해서 손님이 더 화가 났어요.",
+    sceneOrder,
+    sceneAdvanced: passing && !calmed,
     complainantAudio: silentWavBase64(Math.min(1500 + line.length * 80, 6000)),
     complainantAudioContentType: "audio/wav",
     score,
@@ -291,6 +304,12 @@ export async function mockFetchTurnScore(
   return scoreOf(mock, turnNumber);
 }
 
+const MOCK_SCENES: TrainingSession["scenes"] = [
+  { order: 1, title: "불만 터뜨리기", mood: "annoyed" },
+  { order: 2, title: "현금 환불 고집", mood: "angry" },
+  { order: 3, title: "대안 받아들이기", mood: "annoyed" },
+];
+
 function createSession(
   cardId: number,
   intensity: Intensity,
@@ -313,6 +332,11 @@ function createSession(
       startedAt: new Date().toISOString(),
       turnsToCalm: null,
       endedAt: null,
+      scenes: MOCK_SCENES,
+      currentScene: 1,
+      openingLine: "저기요! 이거 어떻게 할 거예요?",
+      openingAudio: silentWavBase64(1500),
+      openingAudioContentType: "audio/wav",
     },
     scenario,
     failureShown: false,

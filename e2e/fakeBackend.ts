@@ -124,12 +124,18 @@ export async function installFakeBackend(page: Page) {
         session.turnsToCalm = turnNumber;
         session.endedAt = timestamp(state.sessions.length * 10 + 5);
       }
+      // 저장 응답은 턴마다 장면을 하나씩 통과해 3턴째에 마지막 장면을 넘긴다.
       return json(route, 201, {
+        kind: "TURN",
         sessionId: session.sessionId,
         turnNumber,
         userTranscript: stored.userTranscript,
         complainantLine: stored.complainantLine,
         calmed: stored.calmed,
+        judgement: "PASSED",
+        judgementReason: "기준에 맞게 응대했어요.",
+        sceneOrder: Math.min(turnNumber + 1, SCENES.length),
+        sceneAdvanced: !stored.calmed,
         complainantAudio: silentWavBase64(),
         complainantAudioContentType: "audio/wav",
         score: scoreResponse(turnNumber),
@@ -149,11 +155,15 @@ export async function installFakeBackend(page: Page) {
       const points = state.sessions
         .filter(
           (it) =>
-            it.cardId === cardId && it.intensity === intensity && it.status === "CALMED",
+            it.cardId === cardId &&
+            it.intensity === intensity &&
+            (it.status === "CALMED" || it.status === "TURN_LIMIT_REACHED"),
         )
         .map((it) => ({
           sessionId: it.sessionId,
           endedAt: it.endedAt,
+          calmed: it.status === "CALMED",
+          turns: it.turnsToCalm ?? it.turnCount,
           turnsToCalm: it.turnsToCalm,
           ...averages(it.turnCount),
         }));
@@ -180,12 +190,23 @@ function cors(origin: string): Record<string, string> {
   };
 }
 
+const SCENES = [
+  { order: 1, title: "불만 터뜨리기", mood: "annoyed" },
+  { order: 2, title: "현금 환불 고집", mood: "angry" },
+  { order: 3, title: "대안 받아들이기", mood: "annoyed" },
+];
+
 function sessionResponse(session: FakeSession) {
   const card = CARDS.find((it) => it.cardId === session.cardId)!;
   return {
     ...session,
     complainantRoleName: card.complainantRoleName,
     hardTurnLimit: card.hardTurnLimit,
+    scenes: SCENES,
+    currentScene: Math.min(session.turnCount + 1, SCENES.length),
+    openingLine: "저기요! 이거 어떻게 할 거예요?",
+    openingAudio: silentWavBase64(),
+    openingAudioContentType: "audio/wav",
   };
 }
 
@@ -217,7 +238,8 @@ function averages(turnCount: number) {
 
 function reportResponse(session: FakeSession) {
   const card = CARDS.find((it) => it.cardId === session.cardId)!;
-  const included = session.status === "CALMED";
+  const included =
+    session.status === "CALMED" || session.status === "TURN_LIMIT_REACHED";
   return {
     sessionId: session.sessionId,
     cardId: session.cardId,
@@ -245,8 +267,8 @@ function reportResponse(session: FakeSession) {
         ? []
         : [
             {
-              code: "NOT_CALMED",
-              message: "진정 종료로 끝나지 않은 훈련은 성장 기록에 들어가지 않아요.",
+              code: "NOT_COMPLETED",
+              message: "중단했거나 오류로 끝난 훈련은 성장 기록에 들어가지 않아요.",
             },
           ],
     },

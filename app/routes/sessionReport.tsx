@@ -7,6 +7,7 @@ import { Page } from "~/components/Page";
 import { fetchSessionReport } from "~/sessionReport/api";
 import { REPORT_NOT_READY_CODE, retryPath } from "~/sessionReport/types";
 import type { ReportTurn, SessionReport } from "~/sessionReport/types";
+import { AxisGuide } from "~/trainingSession/AxisGuide";
 import { ATTITUDE_AXES } from "~/trainingSession/types";
 import type { AttitudeAxis } from "~/trainingSession/types";
 
@@ -65,6 +66,7 @@ export default function SessionReportScreen({ loaderData }: Route.ComponentProps
       </section>
 
       <AxisAverages report={report} />
+      <AxisGuide />
 
       <section aria-labelledby="timeline-title" className="mt-8">
         <h2
@@ -132,7 +134,9 @@ function GrowthRecordBox({ report }: { report: SessionReport }) {
       </p>
       {included ? (
         <p className="mt-2 text-sm">
-          같은 카드·같은 강도의 소요 턴 수 그래프에 점이 하나 늘었습니다.
+          {report.endReason === "CALMED"
+            ? "같은 카드·같은 강도의 그래프에 성공 점이 하나 늘었습니다."
+            : "진정시키지 못한 훈련도 실패 점으로 남깁니다. 다음 도전과 비교해 보세요."}
         </p>
       ) : (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
@@ -259,9 +263,34 @@ function TurnRow({
           );
         })}
       </ul>
+      {(turn.judgementReason || turn.score.advice) && (
+        <div className="mt-3 space-y-1.5 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-900">
+          {turn.judgementReason && (
+            <p data-judgement={turn.judgement}>
+              <span className="font-semibold">
+                {(turn.judgement && JUDGEMENT_LABEL[turn.judgement]) ?? "판정"}
+              </span>{" "}
+              · 장면 {turn.sceneOrder} — {turn.judgementReason}
+            </p>
+          )}
+          {turn.score.advice && (
+            <p>
+              <span aria-hidden="true">💡 </span>
+              <span className="font-semibold">다음 한마디:</span>{" "}
+              {turn.score.advice}
+            </p>
+          )}
+        </div>
+      )}
     </li>
   );
 }
+
+const JUDGEMENT_LABEL: Record<string, string> = {
+  PASSED: "장면 통과",
+  NOT_YET: "미달",
+  OFF_TOPIC: "동문서답",
+};
 
 /**
  * 턴 번호 → 직전 채점된 턴보다 내려간 축과 내려간 폭.

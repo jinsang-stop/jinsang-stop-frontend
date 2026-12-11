@@ -9,13 +9,13 @@ import type { GrowthRecordStatus, SessionReport } from "./types";
 /**
  * 백엔드 없이 리포트 화면을 보기 위한 임시 구현. `VITE_USE_MOCK_API=true`일 때만
  * 쓰인다. 세션 목업이 남긴 턴으로 리포트를 만들고, 편입 판정은 백엔드 규칙
- * (진정 종료 · 채점 안 된 턴 없음 · 경계 설정 하한선)을 흉내 낸다.
+ * (끝까지 한 훈련 · 턴이 하나 이상 · 경계 설정 하한선)을 흉내 낸다.
  */
 export const MOCK_BOUNDARY_THRESHOLD = 3;
 
 const REASON_MESSAGES = {
-  NOT_CALMED: "진정 종료로 끝나지 않은 훈련은 성장 기록에 들어가지 않아요.",
-  UNSCORED_TURNS: "채점되지 않은 턴이 있어 성장 기록에 넣지 않았어요.",
+  NOT_COMPLETED: "중단했거나 오류로 끝난 훈련은 성장 기록에 들어가지 않아요.",
+  NO_TURNS: "말한 턴이 없어 성장 기록에 넣지 않았어요.",
   BOUNDARY_BELOW_THRESHOLD:
     "경계 설정 점수가 기준에 못 미쳐 성장 기록에 넣지 않았어요. 요구를 들어줘서 빨리 끝내는 것은 성장으로 보지 않아요.",
 } as const;
@@ -53,7 +53,11 @@ export async function mockFetchSessionReport(
     endedAt: session.endedAt ?? new Date().toISOString(),
     turns,
     axisAverages,
-    growthRecord: eligibility(session.status === "CALMED", scores, axisAverages),
+    growthRecord: eligibility(
+      session.status === "CALMED" || session.status === "TURN_LIMIT_REACHED",
+      scores,
+      axisAverages,
+    ),
   };
 }
 
@@ -70,16 +74,16 @@ function averages(scores: TurnScore[]): Record<AttitudeAxis, number | null> {
 }
 
 function eligibility(
-  calmed: boolean,
+  finished: boolean,
   scores: TurnScore[],
   axisAverages: Record<AttitudeAxis, number | null>,
 ): GrowthRecordStatus {
   const reasons: GrowthRecordStatus["reasons"] = [];
-  if (!calmed) {
-    reasons.push({ code: "NOT_CALMED", message: REASON_MESSAGES.NOT_CALMED });
+  if (!finished) {
+    reasons.push({ code: "NOT_COMPLETED", message: REASON_MESSAGES.NOT_COMPLETED });
   }
-  if (scores.some((it) => it.status !== "SCORED")) {
-    reasons.push({ code: "UNSCORED_TURNS", message: REASON_MESSAGES.UNSCORED_TURNS });
+  if (scores.length === 0) {
+    reasons.push({ code: "NO_TURNS", message: REASON_MESSAGES.NO_TURNS });
   }
   const boundary = axisAverages.boundarySetting;
   if (boundary !== null && boundary < MOCK_BOUNDARY_THRESHOLD) {

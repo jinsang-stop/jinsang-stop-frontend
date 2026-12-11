@@ -9,7 +9,13 @@ import { INTENSITIES } from "~/officialCard/types";
 import type { Intensity, OfficialCard } from "~/officialCard/types";
 import { AttitudeScorePanel } from "~/trainingSession/AttitudeScorePanel";
 import type { ScorePanelStatus } from "~/trainingSession/AttitudeScorePanel";
+import { ComplainantStage } from "~/trainingSession/ComplainantStage";
+import { SceneTrack } from "~/trainingSession/SceneTrack";
+import { SessionIntro } from "~/trainingSession/SessionIntro";
 import { SpeakControl } from "~/trainingSession/SpeakControl";
+import { SpeechBubble } from "~/trainingSession/SpeechBubble";
+import { TurnFeedback } from "~/trainingSession/TurnFeedback";
+import { moodFor } from "~/trainingSession/characterAssets";
 import { TurnLog } from "~/trainingSession/TurnLog";
 import { TrainingSessionErrorCode, isUnscored } from "~/trainingSession/types";
 import type {
@@ -17,6 +23,7 @@ import type {
   TrainingSessionStatus,
   TurnScore,
 } from "~/trainingSession/types";
+import { useMicDevices } from "~/trainingSession/useMicDevices";
 import { useRecorder } from "~/trainingSession/useRecorder";
 import { useTrainingSession } from "~/trainingSession/useTrainingSession";
 import type {
@@ -46,7 +53,8 @@ export function HydrateFallback() {
 export default function Session({ loaderData }: Route.ComponentProps) {
   const { card, intensity } = loaderData;
   const session = useTrainingSession(card.cardId, intensity);
-  const recorder = useRecorder();
+  const micDevices = useMicDevices();
+  const recorder = useRecorder(micDevices.selectedId);
 
   const { phase } = session;
 
@@ -122,7 +130,10 @@ export default function Session({ loaderData }: Route.ComponentProps) {
 
   async function startSpeaking() {
     session.clearNotice();
-    await recorder.start();
+    if (await recorder.start()) {
+      // 권한을 받은 뒤에야 브라우저가 장치 이름을 알려 준다.
+      void micDevices.refresh();
+    }
   }
 
   async function stopSpeaking() {
@@ -138,6 +149,29 @@ export default function Session({ loaderData }: Route.ComponentProps) {
     void session.abort();
   }
 
+  const scenes = phase.session.scenes ?? [];
+  const roleName = phase.session.complainantRoleName;
+  const outcome = session.outcome;
+  const mood = moodFor({
+    scenes,
+    currentScene: session.currentScene,
+    last:
+      outcome?.kind === "turn"
+        ? {
+            kind: "turn",
+            mood: outcome.mood,
+            judgement: outcome.judgement,
+            sceneAdvanced: outcome.sceneAdvanced,
+            calmed: outcome.calmed,
+          }
+        : outcome,
+    missStreak: session.missStreak,
+    speaking: session.speaking,
+  });
+  const outcomeScore =
+    outcome?.kind === "turn" ? scores[outcome.turnNumber] : undefined;
+  const calmed = outcome?.kind === "turn" && outcome.calmed;
+
   return (
     <SessionFrame
       card={card}
@@ -146,36 +180,57 @@ export default function Session({ loaderData }: Route.ComponentProps) {
       hardTurnLimit={phase.session.hardTurnLimit}
       onAbort={abort}
     >
-      <AttitudeScorePanel {...scoreView} />
+      <SceneTrack
+        scenes={scenes}
+        currentScene={session.currentScene}
+        calmed={calmed}
+      />
 
-      <div className="mt-4 flex flex-col rounded-xl border border-gray-200 dark:border-gray-800">
-        <div className="max-h-[55vh] min-h-56 overflow-y-auto">
-          {turns.length === 0 && turnCount > 0 && (
-            <p className="border-b border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-800">
-              이어 하는 훈련입니다. 앞선 {turnCount}턴의 대화는 이 화면에 다시
-              나오지 않습니다.
-            </p>
+      <div className="mt-4">
+        <ComplainantStage
+          cardId={card.cardId}
+          mood={mood}
+          speaking={session.speaking}
+          roleName={roleName}
+        >
+          {session.introDone ? (
+            <SpeechBubble
+              bubble={session.bubble}
+              roleName={roleName}
+              waiting={activity === "submitting"}
+            />
+          ) : (
+            <SessionIntro
+              card={card}
+              scenes={scenes}
+              onBegin={session.beginEncounter}
+            />
           )}
-          <TurnLog
-            entries={turns.map((turn) => ({
-              ...turn,
-              unscored:
-                scores[turn.turnNumber] !== undefined &&
-                isUnscored(scores[turn.turnNumber]),
-            }))}
-            complainantRoleName={phase.session.complainantRoleName}
-            submitting={activity === "submitting"}
-            speakingTurnNumber={session.speakingTurnNumber}
+        </ComplainantStage>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_20rem]">
+        <div className="space-y-3">
+          <TurnFeedback
+            outcome={outcome}
+            scenes={scenes}
+            score={outcomeScore}
+            roleName={roleName}
           />
-        </div>
-        <div className="space-y-3 border-t border-gray-200 p-4 dark:border-gray-800">
           {session.notice && (
             <TurnNotice
               notice={session.notice}
               onResend={session.resendUnsentTurn}
             />
           )}
+          {!session.introDone && (
+            <p className="rounded-xl border border-dashed border-gray-300 p-3 text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
+              상황을 읽고 「응대 시작」을 누르면 말할 수 있습니다. 그 전에 아래에서
+              마이크를 확인해 두세요.
+            </p>
+          )}
           <SpeakControl
+            disabled={!session.introDone}
             recorderStatus={recorder.status}
             recorderError={recorder.error}
             elapsedMs={recorder.elapsedMs}
@@ -187,10 +242,47 @@ export default function Session({ loaderData }: Route.ComponentProps) {
                   : null
             }
             complainantRoleName={phase.session.complainantRoleName}
+            analyser={recorder.analyser}
+            liveQuiet={recorder.liveQuiet}
+            lastTake={recorder.lastTake}
+            mic={{
+              devices: micDevices.devices,
+              selectedId: micDevices.selectedId,
+              onSelect: micDevices.select,
+              onPermissionGranted: () => void micDevices.refresh(),
+            }}
             onStart={startSpeaking}
             onStop={stopSpeaking}
           />
         </div>
+
+        <aside className="space-y-3">
+          <AttitudeScorePanel {...scoreView} />
+          <details className="rounded-xl border border-gray-200 dark:border-gray-800">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-300">
+              대화 기록 ({turns.length}턴)
+            </summary>
+            <div className="max-h-[45vh] overflow-y-auto border-t border-gray-200 dark:border-gray-800">
+              {turns.length === 0 && turnCount > 0 && (
+                <p className="border-b border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-800">
+                  이어 하는 훈련입니다. 앞선 {turnCount}턴의 대화는 이 화면에
+                  다시 나오지 않습니다.
+                </p>
+              )}
+              <TurnLog
+                entries={turns.map((turn) => ({
+                  ...turn,
+                  unscored:
+                    scores[turn.turnNumber] !== undefined &&
+                    isUnscored(scores[turn.turnNumber]),
+                }))}
+                complainantRoleName={roleName}
+                submitting={activity === "submitting"}
+                speakingTurnNumber={session.speakingTurnNumber}
+              />
+            </div>
+          </details>
+        </aside>
       </div>
     </SessionFrame>
   );
@@ -215,7 +307,7 @@ function SessionFrame({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8">
+    <main className="mx-auto w-full max-w-5xl px-4 py-6">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link

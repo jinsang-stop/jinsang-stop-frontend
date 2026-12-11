@@ -21,3 +21,6 @@ coverage/
 # Playwright
 /test-results/
 /playwright-report/
+
+# 캐릭터 이미지 생성 중간 산출물(후보) — 고른 결과만 public/에 둔다
+scripts/characters/out/
