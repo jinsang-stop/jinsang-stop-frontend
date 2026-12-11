@@ -20,6 +20,9 @@ import type {
   UtteranceTurnResult,
 } from "./types";
 
+/** 세션이 끝난 뒤 종료 화면으로 넘어가기 전에 마지막 장면을 보여 주는 시간 */
+const ENDING_HOLD_MS = 2500;
+
 export type SessionPhase =
   | { kind: "starting" }
   | { kind: "startFailed"; error: unknown }
@@ -58,6 +61,8 @@ export type SpeechBubbleState = {
   id: number;
   text: string;
   revealMs: number;
+  /** 손님이 말을 마쳤다 — 타자 효과가 덜 끝났어도 전체 문장을 보여 준다. */
+  complete?: boolean;
 };
 
 /** 직전 응답에 대한 피드백 — 화면 피드백 카드와 손님 표정에 쓴다. */
@@ -202,6 +207,9 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
       setActivity("complainantSpeaking");
 
       const done = () => {
+        setBubble((prev) =>
+          prev && prev.id === bubbleId ? { ...prev, complete: true } : prev,
+        );
         setSpeaking(false);
         setSpeakingTurnNumber(null);
         setActivity("ready");
@@ -362,15 +370,20 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
       } else {
         setScores((prev) => ({ ...prev, [result.turnNumber]: score }));
       }
-      // 세션이 끝난 턴이면 `민원인`의 마지막 말을 다 들려준 뒤 종료로 넘어간다.
+      // 세션이 끝난 턴이면 `민원인`의 마지막 말을 다 들려주고, 진정한 표정과 마지막 말풍선을
+      // 잠깐 보여 준 뒤 종료 화면으로 넘어간다(바로 넘기면 마지막 말을 읽을 틈이 없다).
       playComplainantSpeech(speech, result.turnNumber, () => {
         if (result.sessionStatus !== "IN_PROGRESS") {
-          setPhase({
-            kind: "ended",
-            status: result.sessionStatus,
-            turnsToCalm: result.turnsToCalm,
-            sessionId,
-          });
+          setTimeout(
+            () =>
+              setPhase({
+                kind: "ended",
+                status: result.sessionStatus,
+                turnsToCalm: result.turnsToCalm,
+                sessionId,
+              }),
+            ENDING_HOLD_MS,
+          );
         }
       });
     },

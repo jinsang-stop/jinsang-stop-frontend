@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { withSubject } from "./josa";
 import type { SpeechBubbleState } from "./useTrainingSession";
@@ -18,6 +18,9 @@ export function SpeechBubble({
   waiting: boolean;
 }) {
   const [shown, setShown] = useState(0);
+  // 음성 길이를 늦게 알게 되면 revealMs만 바뀐다 — 같은 말풍선을 다시 시작하지 않고 속도만 맞춘다.
+  const revealMsRef = useRef(bubble?.revealMs ?? 0);
+  revealMsRef.current = bubble?.revealMs ?? 0;
 
   useEffect(() => {
     if (!bubble) {
@@ -25,20 +28,23 @@ export function SpeechBubble({
     }
     setShown(0);
     const total = bubble.text.length;
-    const step = Math.max(16, bubble.revealMs / Math.max(1, total));
+    const startedAt = performance.now();
     const timer = setInterval(() => {
-      setShown((count) => {
-        if (count >= total) {
-          clearInterval(timer);
-          return count;
-        }
-        return count + 1;
-      });
-    }, step);
+      const elapsed = performance.now() - startedAt;
+      const count = Math.min(
+        total,
+        Math.floor((elapsed / Math.max(1, revealMsRef.current)) * total),
+      );
+      setShown(count);
+      if (count >= total) {
+        clearInterval(timer);
+      }
+    }, 30);
     return () => clearInterval(timer);
-    // 음성 길이를 알게 되면 revealMs만 바뀐다 — 같은 말풍선이면 다시 시작하지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bubble?.id]);
+
+  const visible = bubble?.complete ? (bubble?.text.length ?? 0) : shown;
 
   if (waiting) {
     return (
@@ -62,8 +68,8 @@ export function SpeechBubble({
     <Frame roleName={roleName}>
       <span className="sr-only">{bubble.text}</span>
       <span aria-hidden="true" data-testid="speech-bubble-text">
-        {bubble.text.slice(0, shown)}
-        {shown < bubble.text.length && (
+        {bubble.text.slice(0, visible)}
+        {visible < bubble.text.length && (
           <span className="ml-0.5 inline-block h-5 w-0.5 animate-pulse bg-white/70 align-middle" />
         )}
       </span>
