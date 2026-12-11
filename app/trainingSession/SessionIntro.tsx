@@ -1,5 +1,7 @@
 import type { OfficialCard } from "~/officialCard/types";
+import { AXIS_GUIDE } from "./AxisGuide";
 import { withSubject } from "./josa";
+import type { AttitudeAxis } from "./types";
 import type { SceneSummary } from "./types";
 
 /**
@@ -46,6 +48,22 @@ export function SessionIntro({
             </p>
           </>
         )}
+        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+          {card.hardTurnLimit}턴 안에 진정시키지 못하면 실패로 끝나고, 실패도 성장 기록에 남습니다.
+        </p>
+        <p className="mt-5 text-xs font-semibold text-gray-500 dark:text-gray-400">
+          내 말은 이렇게 채점돼요
+        </p>
+        <ul className="mt-2 space-y-1 text-sm">
+          {(Object.keys(AXIS_GUIDE) as AttitudeAxis[]).map((axis) => (
+            <li key={axis}>
+              <span className="font-semibold">{AXIS_GUIDE[axis].label}</span>{" "}
+              <span className="text-gray-600 dark:text-gray-400">
+                — {AXIS_GUIDE[axis].question}
+              </span>
+            </li>
+          ))}
+        </ul>
         <button
           type="button"
           onClick={onBegin}
