@@ -24,3 +24,6 @@ coverage/
 
 # 캐릭터 이미지 생성 중간 산출물(후보) — 고른 결과만 public/에 둔다
 scripts/characters/out/
+# 이미지 생성용 가상환경·모델(약 10GB) — 각자 받는다
+scripts/characters/.venv/
+scripts/characters/hf/

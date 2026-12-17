@@ -42,6 +42,10 @@ npm run dev
 npm run build
 ```
 
+## 손님 캐릭터 이미지
+
+손님 표정·립싱크 이미지는 로컬 SDXL로 미리 만들어 `public/characters/`에 둔다. 만드는 방법(가상환경, 모델 받기, 명령)은 [scripts/characters/README.md](scripts/characters/README.md)를 본다.
+
 ## 배포
 
 Docker 이미지로 빌드·실행:

@@ -3,7 +3,9 @@
 실존 인물이 아닌 가상 인물을 만든다. 서비스 실행 중에는 쓰지 않고, 미리 만든 이미지만 public/에 둔다.
 생성 중에는 VRAM 8GB를 혼자 써야 하므로 추론 서비스·음성 서비스를 잠시 끈다.
 
-사용법 (jinsang-stop-voice/tools/imagegen/.venv 의 파이썬으로):
+준비(가상환경·모델 받기·VRAM)는 같은 폴더의 README.md 를 본다.
+
+사용법 (README 대로 만든 가상환경의 파이썬으로):
   python generate.py candidates --card 1 --seeds 11 22 33 44   # 기본 표정(짜증) 후보 → out/candidates/1/<seed>.png
   python generate.py moods --card 1 --seed 22                  # 고른 후보로 표정 5종 → public/characters/1/<mood>.webp
   python generate.py backdrops                                 # 카드별 배경 → public/scenes/<card>.webp
@@ -31,7 +33,11 @@ HERE = Path(__file__).resolve().parent
 FRONTEND = HERE.parent.parent
 PROMPTS = json.loads((HERE / "prompts.json").read_text(encoding="utf-8"))
 REGIONS = json.loads((HERE / "regions.json").read_text(encoding="utf-8"))
-HF_CACHE = Path(os.environ.get("JINSANGSTOP_IMAGEGEN_HF", r"C:\Users\user\Desktop\jinsang-stop-voice\tools\imagegen\hf"))
+_LEGACY_HF = Path(r"C:\Users\user\Desktop\jinsang-stop-voice\tools\imagegen\hf")
+# 모델 폴더: 환경변수 > 예전 위치(처음 만든 PC) > 이 폴더의 hf/
+HF_CACHE = Path(os.environ.get("JINSANGSTOP_IMAGEGEN_HF") or (_LEGACY_HF if _LEGACY_HF.exists() else HERE / "hf"))
+# VRAM 6GB 이하면 1로 — 층 단위로 GPU에 올려 느리지만(3~4배) 메모리가 모자라지 않는다
+LOW_VRAM = os.environ.get("JINSANGSTOP_IMAGEGEN_LOWVRAM") == "1"
 OUT = HERE / "out"
 
 PORTRAIT_SIZE = (832, 1216)  # SDXL이 잘 그리는 세로 해상도
@@ -45,7 +51,7 @@ def local_snapshot(repo_id: str) -> Path:
     snapshots = HF_CACHE / f"models--{repo_id.replace('/', '--')}" / "snapshots"
     found = sorted(p for p in snapshots.glob("*") if p.is_dir())
     if not found:
-        raise SystemExit(f"{repo_id} 가 {HF_CACHE} 에 없다 — tools/imagegen/download_models.py 를 먼저 돌린다")
+        raise SystemExit(f"{repo_id} 가 {HF_CACHE} 에 없다 — README.md 의 '모델 받기'를 먼저 한다")
     return found[-1]
 
 
@@ -55,8 +61,11 @@ def load_base(pipeline_class=StableDiffusionXLPipeline):
     vae = AutoencoderKL.from_pretrained(vae_dir, torch_dtype=torch.float16)
     pipe = pipeline_class.from_pretrained(
         base, vae=vae, torch_dtype=torch.float16, variant="fp16", use_safetensors=True)
-    # 8GB에서 안전하게 — 쓰는 부분만 GPU에 올린다
-    pipe.enable_model_cpu_offload()
+    # 8GB에서 안전하게 — 쓰는 부분만 GPU에 올린다. 6GB 이하는 층 단위로
+    if LOW_VRAM:
+        pipe.enable_sequential_cpu_offload()
+    else:
+        pipe.enable_model_cpu_offload()
     pipe.vae.enable_tiling()
     pipe.set_progress_bar_config(disable=True)
     return pipe
