@@ -29,7 +29,14 @@ type FakeSession = {
  * 턴 제출은 실제 계약대로 검사한다 — 본문이 비어 있지 않은 오디오이고
  * `Content-Type`이 `audio/*`여야 한다(multipart면 415).
  */
-export async function installFakeBackend(page: Page) {
+export async function installFakeBackend(
+  page: Page,
+  options: {
+    /** 손님 음성(첫 마디·턴 응답) — 기본은 0.2초 무음. 립싱크를 보려면 말소리 같은 소리를 준다. */
+    complainantAudio?: () => string;
+  } = {},
+) {
+  const audio = options.complainantAudio ?? silentWavBase64;
   const state = {
     loggedIn: false,
     sessions: [] as FakeSession[],
@@ -99,11 +106,13 @@ export async function installFakeBackend(page: Page) {
         turnsToCalm: null,
       };
       state.sessions.push(session);
-      return json(route, 201, sessionResponse(session));
+      return json(route, 201, sessionResponse(session, audio()));
     }
     if (path === "/api/training-sessions/current") {
       const current = state.sessions.find((it) => it.status === "IN_PROGRESS");
-      return current ? json(route, 200, sessionResponse(current)) : json(route, 204);
+      return current
+        ? json(route, 200, sessionResponse(current, audio()))
+        : json(route, 204);
     }
     const turnMatch = path.match(/^\/api\/training-sessions\/(\d+)\/turns$/);
     if (turnMatch && method === "POST") {
@@ -136,7 +145,7 @@ export async function installFakeBackend(page: Page) {
         judgementReason: "기준에 맞게 응대했어요.",
         sceneOrder: Math.min(turnNumber + 1, SCENES.length),
         sceneAdvanced: !stored.calmed,
-        complainantAudio: silentWavBase64(),
+        complainantAudio: audio(),
         complainantAudioContentType: "audio/wav",
         score: scoreResponse(turnNumber),
         sessionStatus: session.status,
@@ -196,7 +205,7 @@ const SCENES = [
   { order: 3, title: "대안 받아들이기", mood: "annoyed" },
 ];
 
-function sessionResponse(session: FakeSession) {
+function sessionResponse(session: FakeSession, openingAudio: string) {
   const card = CARDS.find((it) => it.cardId === session.cardId)!;
   return {
     ...session,
@@ -205,7 +214,7 @@ function sessionResponse(session: FakeSession) {
     scenes: SCENES,
     currentScene: Math.min(session.turnCount + 1, SCENES.length),
     openingLine: "저기요! 이거 어떻게 할 거예요?",
-    openingAudio: silentWavBase64(),
+    openingAudio,
     openingAudioContentType: "audio/wav",
   };
 }

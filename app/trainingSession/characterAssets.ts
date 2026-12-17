@@ -4,13 +4,20 @@ import type {
   SceneSummary,
 } from "./types";
 
+/** 표정 이미지의 변형 — 입 벌린(립싱크)·눈 감은(깜빡임) 이미지. 없으면 기본 이미지만 쓴다. */
+export type PortraitVariant = "open" | "blink";
+
 /**
- * 손님 캐릭터 이미지 — 카드마다 표정 5종과 배경 1장.
+ * 손님 캐릭터 이미지 — 카드마다 표정 5종과 배경 1장, 표정마다 입 벌린·눈 감은 변형.
  * 이미지는 로컬 AI(SDXL)로 만든 가상 인물이다(`scripts/characters/`).
  * 없으면 화면이 실루엣으로 대신 그린다.
  */
-export function portraitUrl(cardId: number, mood: ComplainantMood): string {
-  return `/characters/${cardId}/${mood}.webp`;
+export function portraitUrl(
+  cardId: number,
+  mood: ComplainantMood,
+  variant?: PortraitVariant,
+): string {
+  return `/characters/${cardId}/${mood}${variant ? `-${variant}` : ""}.webp`;
 }
 
 export function backdropUrl(cardId: number): string {

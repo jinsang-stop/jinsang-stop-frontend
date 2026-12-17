@@ -112,6 +112,8 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
   const [missStreak, setMissStreak] = useState(0);
   /** 손님이 지금 말하고 있는가(첫 마디 포함). */
   const [speaking, setSpeaking] = useState(false);
+  /** 지금 재생 중인 손님 음성 — 화면이 음량을 읽어 입을 움직인다(립싱크). 음성 없이 글로만 보일 때는 `null`. */
+  const [speechAudio, setSpeechAudio] = useState<HTMLAudioElement | null>(null);
 
   const startedRef = useRef(false);
   const bubbleIdRef = useRef(0);
@@ -211,6 +213,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
           prev && prev.id === bubbleId ? { ...prev, complete: true } : prev,
         );
         setSpeaking(false);
+        setSpeechAudio(null);
         setSpeakingTurnNumber(null);
         setActivity("ready");
         onFinished();
@@ -224,6 +227,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
       );
       const audio = new Audio(url);
       audioRef.current = audio;
+      setSpeechAudio(audio);
       audio.onloadedmetadata = () => {
         if (Number.isFinite(audio.duration) && audio.duration > 0) {
           setBubble((prev) =>
@@ -412,6 +416,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     audioRef.current = null;
     unsentAudioRef.current = null;
     setSpeaking(false);
+    setSpeechAudio(null);
     setSpeakingTurnNumber(null);
     setActivity("ready");
     setNotice(null);
@@ -454,6 +459,7 @@ export function useTrainingSession(cardId: number, intensity: Intensity) {
     outcome,
     missStreak,
     speaking,
+    speechAudio,
     beginEncounter,
     retryStart: start,
     resume,

@@ -5,7 +5,7 @@
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
-/* 훈련 장면 연출 — 손님이 숨 쉬듯 미세하게 움직이고, 말할 때 살짝 들썩인다 */
+/* 훈련 장면 연출 — 손님이 숨 쉬듯 미세하게 움직인다 */
 @keyframes complainant-breathe {
   0%,
   100% {
@@ -16,16 +16,14 @@
   }
 }
 
+/* 말할 때 몸 전체는 숨 쉬는 정도로만 — 입·머리 움직임은 립싱크가 음량에 맞춰 한다 */
 @keyframes complainant-speak {
   0%,
   100% {
-    transform: translateY(0) scale(1.01);
+    transform: translateY(0) scale(1.004);
   }
-  25% {
-    transform: translateY(-0.8%) scale(1.02);
-  }
-  60% {
-    transform: translateY(0.2%) scale(1.012);
+  50% {
+    transform: translateY(-0.25%) scale(1.008);
   }
 }
 
@@ -56,7 +54,7 @@
 }
 
 .animate-speak {
-  animation: complainant-speak 0.9s ease-in-out infinite;
+  animation: complainant-speak 1.6s ease-in-out infinite;
 }
 
 .animate-enter {

@@ -108,3 +108,33 @@ export function silentWavBase64(): string {
   buffer.writeUInt32LE(samples, 40);
   return buffer.toString("base64");
 }
+
+/**
+ * 말소리처럼 끊기는 2초짜리 WAV(16kHz · 16bit · 모노) — 0.25초 소리, 0.15초 쉼을 되풀이한다.
+ * 립싱크가 소리에 입을 열고 쉼에 닫는지 볼 때 쓴다.
+ */
+export function speechLikeWavBase64(): string {
+  const rate = 16000;
+  const samples = rate * 2;
+  const buffer = Buffer.alloc(44 + samples * 2);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(36 + samples * 2, 4);
+  buffer.write("WAVE", 8);
+  buffer.write("fmt ", 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) {
+    const t = i / rate;
+    const voiced = t % 0.4 < 0.25;
+    const value = voiced ? Math.sin(2 * Math.PI * 180 * t) * 0.5 : 0;
+    buffer.writeInt16LE(Math.round(value * 32767), 44 + i * 2);
+  }
+  return buffer.toString("base64");
+}
