@@ -59,6 +59,8 @@ type MockSession = {
   scoreReadyAt: Record<number, number>;
   /** 확정된 턴 — 리포트·성장 기록 목업이 읽는다. */
   turns: MockTurn[];
+  /** 시연용 지난 기록만 갖는다 — 축별 기준 점수. 있으면 턴 번호 대신 이 값으로 점수를 만든다. */
+  profile?: Record<AttitudeAxis, number>;
 };
 
 type MockTurn = Pick<
@@ -361,7 +363,107 @@ function scoreOf(mock: MockSession, turnNumber: number): TurnScore {
   if (mock.scenario === "unscored" && turnNumber === 2) {
     return { ...pending(turnNumber), status: "FAILED" };
   }
+  if (mock.profile) {
+    return { turnNumber, status: "SCORED", ...profileAxes(mock.profile, turnNumber) };
+  }
   return { turnNumber, status: "SCORED", ...mockAxes(turnNumber) };
+}
+
+/** 시연 기록의 점수 — 기준 점수에서 세 턴에 한 번 한 점 오른다(평균이 기준 아래로 떨어지지 않게). */
+function profileAxes(
+  profile: Record<AttitudeAxis, number>,
+  turnNumber: number,
+): Record<AttitudeAxis, AxisScore> {
+  const at = (axis: AttitudeAxis): AxisScore => ({
+    score: Math.max(1, Math.min(5, profile[axis] + (turnNumber % 3 === 0 ? 1 : 0))),
+    reason: MOCK_REASONS[axis][(turnNumber - 1) % 2],
+  });
+  return {
+    emotionalStability: at("emotionalStability"),
+    empathyAcknowledgement: at("empathyAcknowledgement"),
+    boundarySetting: at("boundarySetting"),
+  };
+}
+
+/**
+ * 시연용 지난 학습 기록 — 처음 목업을 열면 지난 2주 동안 연습한 것처럼 끝난 훈련을 넣어 둔다.
+ * 성장 기록 그래프(실패 → 점점 빨리 진정)와 리포트를 처음부터 보여 주기 위한 것이다.
+ * 백엔드 `DemoHistorySeeder`(DEMO_SEED_ENABLED=true)와 같은 흐름이다.
+ */
+const DEMO_HISTORY: {
+  cardId: number;
+  intensity: Intensity;
+  daysAgo: number;
+  calmed: boolean;
+  /** 진정했으면 소요 턴 수, 실패면 카드의 턴 상한을 쓴다. */
+  turns?: number;
+  profile: [number, number, number];
+}[] = [
+  { cardId: 1, intensity: 1, daysAgo: 13, calmed: false, profile: [3, 2, 3] },
+  { cardId: 1, intensity: 1, daysAgo: 11, calmed: false, profile: [3, 3, 3] },
+  { cardId: 1, intensity: 1, daysAgo: 9, calmed: true, turns: 8, profile: [4, 3, 3] },
+  { cardId: 1, intensity: 1, daysAgo: 6, calmed: true, turns: 6, profile: [4, 4, 4] },
+  { cardId: 1, intensity: 1, daysAgo: 3, calmed: true, turns: 5, profile: [4, 4, 4] },
+  { cardId: 1, intensity: 1, daysAgo: 1, calmed: true, turns: 4, profile: [5, 4, 5] },
+  { cardId: 1, intensity: 2, daysAgo: 2, calmed: false, profile: [3, 3, 3] },
+  { cardId: 1, intensity: 2, daysAgo: 0, calmed: true, turns: 7, profile: [4, 4, 4] },
+  { cardId: 2, intensity: 1, daysAgo: 10, calmed: false, profile: [3, 2, 3] },
+  { cardId: 2, intensity: 1, daysAgo: 7, calmed: true, turns: 7, profile: [3, 3, 3] },
+  { cardId: 2, intensity: 1, daysAgo: 4, calmed: true, turns: 5, profile: [4, 4, 4] },
+  { cardId: 2, intensity: 1, daysAgo: 1, calmed: true, turns: 4, profile: [5, 4, 4] },
+];
+
+function seedDemoHistory() {
+  if (import.meta.env.VITE_USE_MOCK_API !== "true" || typeof window === "undefined") {
+    return;
+  }
+  DEMO_HISTORY.forEach((practice, index) => {
+    const card = MOCK_OFFICIAL_CARDS.find((it) => it.cardId === practice.cardId);
+    if (!card) {
+      return;
+    }
+    const turnCount = practice.calmed ? (practice.turns ?? 4) : card.hardTurnLimit;
+    const started = new Date();
+    started.setDate(started.getDate() - practice.daysAgo);
+    started.setHours(10 + (index % 5), 0, 0, 0);
+    const ended = new Date(started.getTime() + turnCount * 40_000);
+    const lines = practice.calmed ? MOCK_CALMED_LINES : MOCK_COMPLAINANT_LINES;
+    const turns: MockTurn[] = Array.from({ length: turnCount }, (_, i) => {
+      const last = practice.calmed && i === turnCount - 1;
+      return {
+        turnNumber: i + 1,
+        userTranscript: MOCK_TRANSCRIPTS[i % MOCK_TRANSCRIPTS.length],
+        complainantLine: last
+          ? lines[lines.length - 1]
+          : MOCK_COMPLAINANT_LINES[i % MOCK_COMPLAINANT_LINES.length],
+        calmed: last,
+      };
+    });
+    const [es, emp, bs] = practice.profile;
+    const mock: MockSession = {
+      session: {
+        sessionId: nextSessionId++,
+        cardId: card.cardId,
+        complainantRoleName: card.complainantRoleName,
+        intensity: practice.intensity,
+        hardTurnLimit: card.hardTurnLimit,
+        status: practice.calmed ? "CALMED" : "TURN_LIMIT_REACHED",
+        turnCount,
+        startedAt: started.toISOString(),
+        turnsToCalm: practice.calmed ? turnCount : null,
+        endedAt: ended.toISOString(),
+        scenes: MOCK_SCENES,
+        currentScene: practice.calmed ? MOCK_SCENES.length : 2,
+      },
+      scenario: null,
+      failureShown: true,
+      scoreReadyAt: {},
+      turns,
+      profile: { emotionalStability: es, empathyAcknowledgement: emp, boundarySetting: bs },
+    };
+    sessions.set(mock.session.sessionId, mock);
+  });
+  saveStore();
 }
 
 function pending(turnNumber: number): TurnScore {
@@ -473,3 +575,8 @@ const MOCK_REASONS: Record<AttitudeAxis, [string, string]> = {
     "기준을 되풀이했지만 대안 제시가 늦었다.",
   ],
 };
+
+// 저장된 목업 기록이 하나도 없으면 시연용 지난 기록을 넣는다. 위의 상수들을 쓰므로 모듈 맨 끝에서 부른다.
+if (sessions.size === 0 && nextSessionId === 1) {
+  seedDemoHistory();
+}

@@ -335,12 +335,16 @@ function SessionFrame({
           )}
           {onAbort && (
             // 확인창 없이 한 번에 끝낸다(ADR-0005 — 언제든 즉시 중단).
+            // 한 턴이라도 말했으면 끝까지 가지 않아도 지금까지의 리포트를 볼 수 있다는 걸 버튼에서 알려 준다.
             <button
               type="button"
               onClick={onAbort}
+              title="끝까지 가지 않아도 지금까지 한 말의 점수와 리포트를 볼 수 있습니다"
               className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
             >
-              훈련 중단
+              {turnCount !== undefined && turnCount > 0
+                ? "여기서 멈추고 결과 보기"
+                : "훈련 중단"}
             </button>
           )}
         </div>
@@ -551,14 +555,14 @@ function endedView(
     case "TURN_LIMIT_REACHED":
       return {
         title: "진정시키지 못한 채 종료",
-        description: `최대 ${card.hardTurnLimit}턴 안에 ${card.complainantRoleName}이(가) 진정하지 않았습니다. 이 훈련은 성장 기록에 들어가지 않습니다.`,
+        description: `최대 ${card.hardTurnLimit}턴 안에 ${card.complainantRoleName}이(가) 진정하지 않았습니다. 실패도 도전 기록이므로 성장 기록 그래프에 붉은 ✕로 남습니다.`,
         className:
           "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50",
       };
     case "ABORTED":
       return {
         title: "훈련을 중단했습니다",
-        description: "중단한 훈련은 성장 기록에 들어가지 않습니다. 준비되면 언제든 다시 시작할 수 있습니다.",
+        description: "지금까지 한 말의 점수와 손님 반응은 리포트에서 볼 수 있습니다. 끝까지 하지 않은 훈련이라 성장 기록 그래프에는 들어가지 않습니다.",
         className: neutral,
       };
     case "SYSTEM_ERROR":

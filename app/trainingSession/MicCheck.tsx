@@ -6,8 +6,9 @@ import type { MicAnalyser } from "./micLevel";
 import type { MicDevice } from "./useMicDevices";
 
 /**
- * 마이크 확인 — 입력 장치를 고르고, 녹음하지 않은 채 파형으로 내 목소리가 들어오는지 본다.
- * 테스트 소리는 어디에도 보내지 않는다.
+ * 마이크·스피커 확인 — 입력 장치를 고르고, 녹음하지 않은 채 파형으로 내 목소리가 들어오는지 본다.
+ * 테스트 소리는 어디에도 보내지 않는다. 발표장처럼 외부 스피커를 물렸을 때는 「스피커 테스트」로
+ * 손님 목소리가 나올 출력(시스템 기본 출력)에서 소리가 나는지 먼저 확인한다.
  */
 export function MicCheck({
   devices,
@@ -28,6 +29,7 @@ export function MicCheck({
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [heard, setHeard] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [speakerTested, setSpeakerTested] = useState<boolean | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const micRef = useRef<MicAnalyser | null>(null);
 
@@ -107,7 +109,29 @@ export function MicCheck({
         >
           {testing ? "테스트 끝내기" : "마이크 테스트"}
         </button>
+        <button
+          type="button"
+          onClick={() => setSpeakerTested(playSpeakerTestTone())}
+          disabled={disabled}
+          className="rounded-md border border-gray-300 px-3 py-1.5 font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+        >
+          스피커 테스트
+        </button>
       </div>
+      {speakerTested !== null && (
+        <p
+          role="status"
+          className={
+            speakerTested
+              ? "text-gray-600 dark:text-gray-400"
+              : "text-red-700 dark:text-red-300"
+          }
+        >
+          {speakerTested
+            ? "\"띵동\" 소리가 들렸다면 손님 목소리도 이 스피커로 나옵니다. 안 들리면 컴퓨터의 소리 출력 장치를 확인해 주세요."
+            : "이 브라우저에서 테스트 소리를 낼 수 없습니다."}
+        </p>
+      )}
 
       {testing && (
         <div className="space-y-2">
@@ -136,4 +160,31 @@ export function MicCheck({
       )}
     </div>
   );
+}
+
+/** 스피커 확인용 "띵동" 두 음을 낸다. 소리를 낼 수 없는 환경이면 false. */
+function playSpeakerTestTone(): boolean {
+  const Context =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Context) {
+    return false;
+  }
+  const context = new Context();
+  const notes = [880, 660];
+  notes.forEach((frequency, i) => {
+    const start = context.currentTime + i * 0.35;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.4, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.32);
+  });
+  setTimeout(() => void context.close(), 1000);
+  return true;
 }
