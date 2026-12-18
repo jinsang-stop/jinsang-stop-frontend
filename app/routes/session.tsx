@@ -191,6 +191,7 @@ export default function Session({ loaderData }: Route.ComponentProps) {
           cardId={card.cardId}
           mood={mood}
           speaking={session.speaking}
+          speechAudio={session.speechAudio}
           roleName={roleName}
         >
           {session.introDone ? (

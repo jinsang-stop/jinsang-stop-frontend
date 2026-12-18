@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 
-import { MOOD_LABEL, backdropUrl, portraitUrl } from "./characterAssets";
+import {
+  MOOD_LABEL,
+  backdropUrl,
+  portraitUrl,
+  type PortraitVariant,
+} from "./characterAssets";
 import type { ComplainantMood } from "./types";
+import { useBlink, useLipSync, usePrefersReducedMotion } from "./useLipSync";
 
 const MOODS: ComplainantMood[] = [
   "annoyed",
@@ -11,21 +17,31 @@ const MOODS: ComplainantMood[] = [
   "calm",
 ];
 
+const VARIANTS: PortraitVariant[] = ["open", "blink"];
+
+/** 표정 이미지에 공통으로 씌우는 모양 — 변형 이미지도 똑같이 써야 겹쳤을 때 어긋나지 않는다. */
+const PORTRAIT_CLASS =
+  "absolute inset-0 size-full object-cover object-top [mask-image:radial-gradient(ellipse_48%_62%_at_50%_40%,black_62%,transparent_100%)]";
+
 /**
  * 훈련 무대 — 매장 배경 위에 손님이 서 있다.
- * 표정이 바뀌면 이미지가 부드럽게 겹쳐 바뀌고, 말하는 동안은 살짝 들썩인다.
- * 이미지가 없으면 실루엣으로 대신 그린다.
+ * 표정이 바뀌면 이미지가 부드럽게 겹쳐 바뀐다. 말하는 동안은 음성 음량에 맞춰 입 벌린 이미지로
+ * 바뀌고(립싱크) 머리가 살짝 움직이며, 말하지 않을 때는 가끔 눈을 깜빡인다.
+ * 이미지가 없으면 실루엣으로, 변형 이미지가 없으면 기본 이미지만으로 그린다.
  */
 export function ComplainantStage({
   cardId,
   mood,
   speaking,
+  speechAudio = null,
   roleName,
   children,
 }: {
   cardId: number;
   mood: ComplainantMood;
   speaking: boolean;
+  /** 재생 중인 손님 음성 — 음량을 읽어 입을 움직인다. 없으면 입은 닫혀 있다. */
+  speechAudio?: HTMLAudioElement | null;
   roleName: string;
   /** 무대 위에 겹쳐 띄울 것(말풍선 등). */
   children?: React.ReactNode;
@@ -33,20 +49,32 @@ export function ComplainantStage({
   const [missing, setMissing] = useState<Record<string, boolean>>({});
   const [backdropMissing, setBackdropMissing] = useState(false);
 
-  // 표정 이미지를 미리 받아 둬서 전환할 때 깜박이지 않게 한다.
+  // 표정·변형 이미지를 미리 받아 둬서 전환할 때 깜박이지 않게 한다.
   useEffect(() => {
     for (const m of MOODS) {
-      const image = new Image();
-      image.src = portraitUrl(cardId, m);
+      for (const variant of [undefined, ...VARIANTS]) {
+        const image = new Image();
+        image.src = portraitUrl(cardId, m, variant);
+      }
     }
   }, [cardId]);
 
   const portraitMissing = missing[mood] === true;
+  const reducedMotion = usePrefersReducedMotion();
+  const lipSync = useLipSync(speaking ? speechAudio : null, !reducedMotion);
+  const mouthOpen = speaking && lipSync.open;
+  const blinking = useBlink(!reducedMotion && !speaking && !portraitMissing);
+  const variantShown: Record<PortraitVariant, boolean> = {
+    open: mouthOpen,
+    blink: blinking,
+  };
 
   return (
     <div
       className="relative h-[min(58vh,36rem)] min-h-[22rem] w-full overflow-hidden rounded-3xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 shadow-2xl ring-1 ring-black/10"
       data-mood={mood}
+      data-mouth={mouthOpen ? "open" : "closed"}
+      data-blink={blinking ? "closed" : "open"}
     >
       {!backdropMissing && (
         <img
@@ -69,20 +97,48 @@ export function ComplainantStage({
         <div
           className={`relative h-full aspect-[3/4] origin-bottom ${speaking ? "animate-speak" : "animate-breathe"}`}
         >
-          {portraitMissing ? (
-            <Silhouette mood={mood} />
-          ) : (
-            MOODS.filter((m) => !missing[m]).map((m) => (
-              <img
-                key={m}
-                src={portraitUrl(cardId, m)}
-                alt={m === mood ? `${roleName} — ${MOOD_LABEL[m]}` : ""}
-                aria-hidden={m === mood ? undefined : true}
-                onError={() => setMissing((prev) => ({ ...prev, [m]: true }))}
-                className={`absolute inset-0 size-full object-cover object-top transition-opacity duration-700 [mask-image:radial-gradient(ellipse_48%_62%_at_50%_40%,black_62%,transparent_100%)] ${m === mood ? "opacity-100" : "opacity-0"}`}
-              />
-            ))
-          )}
+          {/* 음량에 맞춰 머리 쪽을 살짝 끄덕인다 — 얼굴 높이를 축으로 돌려 몸은 거의 움직이지 않는다 */}
+          <div
+            className="absolute inset-0 origin-[50%_38%] transition-transform duration-100 ease-out"
+            style={
+              lipSync.level > 0
+                ? {
+                    transform: `translateY(${(-lipSync.level * 0.5).toFixed(2)}%) rotate(${(lipSync.level * 0.6).toFixed(2)}deg)`,
+                  }
+                : undefined
+            }
+          >
+            {portraitMissing ? (
+              <Silhouette mood={mood} />
+            ) : (
+              <>
+                {MOODS.filter((m) => !missing[m]).map((m) => (
+                  <img
+                    key={m}
+                    src={portraitUrl(cardId, m)}
+                    alt={m === mood ? `${roleName} — ${MOOD_LABEL[m]}` : ""}
+                    aria-hidden={m === mood ? undefined : true}
+                    onError={() => setMissing((prev) => ({ ...prev, [m]: true }))}
+                    className={`${PORTRAIT_CLASS} transition-opacity duration-700 ${m === mood ? "opacity-100" : "opacity-0"}`}
+                  />
+                ))}
+                {/* 지금 표정의 입 벌린·눈 감은 이미지를 위에 겹쳐 두고 켰다 껐다 한다 */}
+                {VARIANTS.filter((v) => !missing[`${mood}-${v}`]).map((v) => (
+                  <img
+                    key={`${mood}-${v}`}
+                    src={portraitUrl(cardId, mood, v)}
+                    alt=""
+                    aria-hidden="true"
+                    data-testid={`portrait-${v}`}
+                    onError={() =>
+                      setMissing((prev) => ({ ...prev, [`${mood}-${v}`]: true }))
+                    }
+                    className={`${PORTRAIT_CLASS} transition-opacity duration-75 ${variantShown[v] ? "opacity-100" : "opacity-0"}`}
+                  />
+                ))}
+              </>
+            )}
+          </div>
         </div>
       </div>
 

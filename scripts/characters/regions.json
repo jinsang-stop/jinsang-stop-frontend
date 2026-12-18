@@ -1,0 +1,10 @@
+{
+  "_comment": "립싱크·눈 깜빡임 부분 이미지의 영역 [x, y, w, h] — public/characters/<card>/<mood>.webp(768×1024) 기준. 표정마다 얼굴 위치가 조금씩 다르면 moods.<mood> 에 따로 적는다. generate.py parts --preview 로 확인한다.",
+  "1": {
+    "mouth": [335, 335, 130, 85],
+    "eyes": [300, 220, 200, 70]
+  },
+  "2": {
+    "_comment": "카드2 초상은 #23 에서 다시 만든다 — 새 이미지로 --preview 를 돌려 보고 채운다"
+  }
+}

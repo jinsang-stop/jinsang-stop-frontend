@@ -42,6 +42,10 @@ npm run dev
 npm run build
 ```
 
+## 손님 캐릭터 이미지
+
+손님 표정·립싱크 이미지는 로컬 SDXL로 미리 만들어 `public/characters/`에 둔다. 만드는 방법(가상환경, 모델 받기, 명령)은 [scripts/characters/README.md](scripts/characters/README.md)를 본다.
+
 ## 시연(발표) 준비
 
 발표처럼 짧은 시간에 한 흐름을 보여 줄 때의 설정이다. 턴 수·기록은 백엔드가 정하므로 백엔드 환경 변수로 맞춘다.
